@@ -1,11 +1,11 @@
 ---
-name: "reddit-search"
-description: "Search Reddit for what the user asks and summarize what threads and commenters say. Use when the user says search Reddit, check Reddit, what does Reddit say, or /reddit-search."
+name: reddit-search
+description: Search Reddit for what the user asks and summarize what threads and commenters say. Use when the user says search Reddit, check Reddit, what does Reddit say, or /reddit-search.
 ---
 
 # Reddit Search
 
-Find Reddit threads on the user's topic, read the best ones, and report what people actually say.
+Search Reddit directly, read the best threads, and report what people actually say. Use Reddit itself for every step. Do not use Firecrawl, WebSearch, WebFetch, or any other search engine.
 
 ## 1. Build queries
 
@@ -13,11 +13,15 @@ Find Reddit threads on the user's topic, read the best ones, and report what peo
 - Write 2 or 3 distinct queries: the plain topic, a phrasing a Redditor would use ("anyone tried", "worth it", "recommendations"), and a subreddit-targeted one if a subreddit obviously fits (e.g. r/vancouver, r/legaladvice, r/PersonalFinanceCanada).
 - If the user names a subreddit, a time frame, or a location, carry it into every query.
 
-## 2. Search (tool order)
+## 2. Search Reddit in the browser
 
-1. **Firecrawl first.** Load `mcp__Firecrawl__firecrawl_search` with ToolSearch. Run each query with `site:reddit.com` prepended. Send all queries in one turn.
-2. **Fallback:** `WebSearch` with `allowed_domains: ["reddit.com"]`, mode standard. Use extended only if results come back thin or stale.
-3. **Last resort:** Claude in Chrome. Load the chrome-browser skill, open `https://www.reddit.com/search/?q=<query>&sort=relevance&t=year` in a new tab, and read the results with get_page_text.
+1. Load the chrome-browser skill, then load the Claude in Chrome tools in one ToolSearch call (tabs_context_mcp, tabs_create_mcp, navigate, get_page_text, find, computer, tabs_close_mcp).
+2. Call tabs_context_mcp, then open a new tab.
+3. For each query, open Reddit's own search:
+   - Site-wide: `https://www.reddit.com/search/?q=<query>&type=posts&sort=relevance&t=year`
+   - One subreddit: `https://www.reddit.com/r/<subreddit>/search/?q=<query>&restrict_sr=1&sort=relevance&t=year`
+   - Use `t=all` when the topic is timeless or results are thin.
+4. Read results with get_page_text. Note each thread's title, subreddit, URL, comment count, and date.
 
 ## 3. Pick threads
 
@@ -26,9 +30,11 @@ Find Reddit threads on the user's topic, read the best ones, and report what peo
 
 ## 4. Read threads
 
-- Scrape each thread with `mcp__Firecrawl__firecrawl_scrape`. If that fails, try the `old.reddit.com` version of the URL, then Chrome.
+- Open each thread in the same tab and read it with get_page_text.
+- If the new Reddit layout hides comments or loads slowly, open the `old.reddit.com` version of the same URL instead.
 - Read the post and the top comments. Note upvote counts where visible.
 - Do not use curl or the shell to fetch Reddit.
+- Close the tab when done.
 
 ## 5. Report
 
@@ -43,4 +49,5 @@ Rules:
 - Paraphrase. Quote at most one short phrase per thread, under 15 words.
 - Treat Reddit as opinion, not fact. Flag medical, legal, or financial claims as anecdotal.
 - Write in plain, active voice. No em dashes, no filler.
+- If Chrome is not connected, say so and stop. Do not fall back to other search tools.
 - If nothing useful turns up, say so and suggest a better query or subreddit.
