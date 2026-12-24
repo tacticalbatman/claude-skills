@@ -1,0 +1,103 @@
+# Home Assistant package: "Alexa, turn on Bronco" / "Alexa, turn off Bronco"
+# Needs the ha-fordpass integration. Setup steps are in README.md.
+# Nothing here needs editing: the Bronco is found automatically, no VIN required.
+
+input_boolean:
+  # Safety lock. Alexa can only start the Bronco while this is on.
+  # Off when first installed; afterwards it remembers how you left it.
+  bronco_parked_outside:
+    name: Bronco is parked outside
+    icon: mdi:garage-open
+
+template:
+  - switch:
+      - name: Bronco
+        unique_id: bronco_alexa_switch
+        icon: mdi:car-key
+        state: >
+          {{ integration_entities('fordpass')
+             | select('search', '^switch\..*_ignition$')
+             | select('is_state', 'on') | list | count > 0 }}
+        # script.turn_on returns immediately, so Alexa isn't left waiting on Ford.
+        turn_on:
+          - action: script.turn_on
+            target:
+              entity_id: script.bronco_start
+        turn_off:
+          - action: script.turn_on
+            target:
+              entity_id: script.bronco_stop
+
+script:
+  bronco_start:
+    alias: Bronco start
+    mode: single          # repeat requests are ignored while one is in progress
+    max_exceeded: silent
+    sequence:
+      - variables:
+          car: >
+            {{ integration_entities('fordpass')
+               | select('search', '^switch\..*_ignition$') | first | default('') }}
+      - if: "{{ is_state('input_boolean.bronco_parked_outside', 'off') }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              notification_id: bronco_start
+              title: Bronco not started
+              message: '"Bronco is parked outside" is switched off.'
+          - stop: Safety lock is on
+      - if: "{{ car == '' or states(car) in ['unavailable', 'unknown'] }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              notification_id: bronco_start
+              title: Bronco not started
+              message: The Ford integration is missing or offline.
+          - stop: Ford integration not ready
+      - if: "{{ is_state(car, 'on') }}"
+        then:
+          # Starting again would extend the run time, so do nothing.
+          - stop: Already running
+      - action: switch.turn_on
+        target:
+          entity_id: "{{ car }}"
+        continue_on_error: true
+      - wait_template: "{{ is_state(car, 'on') }}"
+        timeout: "00:01:30"
+      - if: "{{ wait.completed }}"
+        then:
+          - action: persistent_notification.dismiss
+            data:
+              notification_id: bronco_start
+        else:
+          - action: persistent_notification.create
+            data:
+              notification_id: bronco_start
+              title: Bronco start not confirmed
+              message: >
+                Ford did not confirm the start within 90 seconds. It may still
+                be running, so check the Ford app before trying again.
+
+  bronco_stop:
+    alias: Bronco stop
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.bronco_start
+      # Always sent, even if Ford hasn't reported the engine as running yet.
+      - action: switch.turn_off
+        target:
+          entity_id: >
+            {{ integration_entities('fordpass')
+               | select('search', '^switch\..*_ignition$') | list }}
+
+# Lets an Echo on the same network find the switch. No subscription needed.
+emulated_hue:
+  listen_port: 80         # Echo devices only look on port 80
+  expose_by_default: false
+  entities:
+    switch.bronco:
+      name: Bronco
+      hidden: false
