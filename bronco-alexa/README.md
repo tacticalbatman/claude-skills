@@ -29,8 +29,10 @@ Know the risks:
    invite it under Settings > Vehicle Access, then accept from your phone.
    [Detailed steps](https://github.com/marq24/ha-fordpass#use-of-a-separate-fordpassthe-lincoln-way-account-is-recommended)
 
-3. **Install the Ford integration.** Install [HACS](https://hacs.xyz), then follow
-   the [ha-fordpass instructions](https://github.com/marq24/ha-fordpass#installation-instructions-3-steps)
+3. **Install the Ford integration.** In Home Assistant 2026.11 or
+   newer, open Settings > Marketplace, search for `fordpass` and install the one
+   from `marq24/ha-fordpass` (there are similar ones). (Older versions use [HACS](https://hacs.xyz) instead.)
+   Then follow the [ha-fordpass instructions](https://github.com/marq24/ha-fordpass#installation-instructions-3-steps)
    and sign in with the second account. The sign-in is the fiddly part: you copy
    a web address out of the browser's developer tools
    ([guide with pictures](https://github.com/marq24/ha-fordpass/blob/main/doc/OBTAINING_TOKEN.md)).
